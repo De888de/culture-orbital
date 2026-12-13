@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // Plain HTML Mini App in webapp/ — no build step.
+  // push uploads this folder as-is (dotfiles are skipped).
+  // Do not put your own files under /api/ — the platform uses that path for endpoints.
+  "static": {
+    "source": "webapp"
+  }
+}
