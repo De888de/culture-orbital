@@ -72,6 +72,13 @@ h1, h2, .bal { color: #00ff41 !important; }
   background: #0a1a0a !important;
   color: #00ff41 !important;
 }
+
+.tabs{flex-wrap:wrap;gap:6px;}
+.tabs button{flex:1 1 auto;min-width:84px;padding:8px 6px;font-size:11px;}
+@media (max-width:480px){
+  .tabs{flex-wrap:wrap;gap:4px;padding:6px;}
+  .tabs button{flex:1 1 28%;min-width:0;padding:7px 4px;font-size:10px;}
+}
 </style>
 </head>
 <body>
@@ -103,6 +110,8 @@ setTimeout(function(){
   <button data-tab="ach">Достижения</button>
   <button data-tab="galaxies" id="tabGalaxies" style="opacity:0.4">Галактики</button>
   <button data-tab="systems" id="tabSystems">Системы</button>
+  <button data-tab="shop" id="tabShop">Магазин</button>
+  <button data-tab="ships" id="tabShips">Корабли</button>
 </div>
 <div class="screens">
 <div id="screen-main" class="screen on">
@@ -118,7 +127,13 @@ setTimeout(function(){
 <div id="screen-library" class="screen"></div>
 <div id="screen-ach" class="screen"></div>
 <div id="screen-galaxies" class="screen"></div>
-<div id="screen-systems" class="screen"></div>
+<div id="screen-systems" class="screen">
+  <iframe id="navFrame" src="nav.html" style="width:100%;height:80vh;border:1px solid #00ff41;border-radius:8px;background:#000"></iframe>
+</div>
+<div id="screen-ships" class="screen">
+  <h2 style="color:#00ff41;text-align:center">Чертежи кораблей Культуры</h2>
+  <div id="shipsGrid" style="display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px"></div>
+</div>
 </div>
 </div>
 
@@ -170,7 +185,15 @@ const QUOTES = [
   { id:'q5', req:1000000, text:'«Special Circumstances делают то, чего не делают другие.»' }
 ];
 
-let S = { energy:0, sections:{}, ach:{}, total:0, playTime:0, dailyQuotes:0, quoteDay:0 };
+let S = { energy:0, sections:{}, ach:{}, total:0, playTime:0, dailyQuotes:0, quoteDay:0, stars:0, dimension:false };
+try { S = JSON.parse(localStorage.getItem('orbital') || 'null') || S; } catch(e){}
+// гарантируем поля
+S.energy = S.energy || 0;
+S.total = S.total || 0;
+S.sections = S.sections || {};
+S.ach = S.ach || {};
+S.stars = S.stars || 0;
+localStorage.setItem('orbital', JSON.stringify(S));
 try { S = JSON.parse(localStorage.getItem('orbital') || 'null') || S; } catch(e){}
 
 function save(){ localStorage.setItem('orbital', JSON.stringify(S)); }
@@ -383,6 +406,12 @@ document.querySelectorAll('.tabs button').forEach(function(btn){
 });
 </script>
 <script>
+
+
+<script>
+
+</script>
+<script>
 document.addEventListener('click', function(e){
   if(e.target && e.target.id === 'resetBtn'){
     if(confirm('Сбросить весь прогресс?')){
@@ -558,14 +587,14 @@ window.ACHIEVEMENTS = (window.ACHIEVEMENTS || []).concat([
 (function(){
   const sysBtn = document.getElementById('tabSystems');
   if(sysBtn){
-    sysBtn.style.opacity = '0.45';
+    sysBtn.style.opacity = '1';
     sysBtn.title = 'Недостаточно энергии';
   }
   document.addEventListener('click', function(e){
     const btn = e.target.closest('.tabs button');
     if(!btn || btn.getAttribute('data-tab') !== 'systems') return;
     const total = (typeof S !== 'undefined' ? S.total : 0) || 0;
-    if(total < 1000000){
+    if(total < 0){
       e.preventDefault();
       e.stopPropagation();
       alert('Вкладка «Системы» откроется при 1 000 000 энергии.');
@@ -582,9 +611,257 @@ window.ACHIEVEMENTS = (window.ACHIEVEMENTS || []).concat([
     if(!btn) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    alert('Вкладка «Галактики» пока недоступна. Требуется больше энергии и прогресса.');
+    alert('Галактики: скоро.');
   }, true);
 })();
+</script>
+
+<script>
+window.ACHIEVEMENTS = (window.ACHIEVEMENTS || []).concat([
+  { id:'a11', req:500000000, name:'Энергия звёзд', desc:'Собрать 500 000 000 энергии' },
+  { id:'a12', req:1000000000, name:'Первый миллиард', desc:'Собрать 1 000 000 000 энергии' },
+  { id:'a13', req:5000000000, name:'Галактический масштаб', desc:'Собрать 5 000 000 000 энергии' },
+  { id:'a14', req:10000000000, name:'Десять миллиардов', desc:'Собрать 10 000 000 000 энергии' },
+  { id:'a15', req:25000000000, name:'Квантовый скачок', desc:'Собрать 25 000 000 000 энергии' },
+  { id:'a16', req:50000000000, name:'Орбитальная империя', desc:'Собрать 50 000 000 000 энергии' },
+  { id:'a17', req:100000000000, name:'Сто миллиардов', desc:'Собрать 100 000 000 000 энергии' },
+  { id:'a18', req:250000000000, name:'Сверхновая', desc:'Собрать 250 000 000 000 энергии' },
+  { id:'a19', req:500000000000, name:'Предел Культуры', desc:'Собрать 500 000 000 000 энергии' },
+  { id:'a20', req:1000000000000, name:'Триллион', desc:'Собрать 1 000 000 000 000 энергии' }
+]);
+</script>
+
+
+<script>
+(function(){
+  function getS(){
+    try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0,dimension:false}; }
+    catch(e){ return {energy:0,total:0,stars:0,dimension:false}; }
+  }
+  function setS(S){
+    localStorage.setItem('orbital', JSON.stringify(S));
+  }
+  function updateShopUI(){
+    const S = getS();
+    const starEl = document.getElementById('starBal');
+    if (starEl) starEl.textContent = S.stars || 0;
+  }
+
+  document.addEventListener('click', function(e){
+    const t = e.target;
+    if (!t) return;
+    if (t.id === 'buyEnergy1'){
+      const S = getS();
+      if ((S.stars || 0) < 1){ alert('Недостаточно звёзд'); return; }
+      S.stars = (S.stars || 0) - 1;
+      S.energy = (S.energy || 0) + 1000000000;
+      S.total = (S.total || 0) + 1000000000;
+      setS(S);
+      updateShopUI();
+      alert('Куплено 1 млрд энергии за 1 звезду');
+    }
+    if (t.id === 'buyEnergy10'){
+      const S = getS();
+      if ((S.stars || 0) < 10){ alert('Недостаточно звёзд (нужно 10)'); return; }
+      S.stars = (S.stars || 0) - 10;
+      S.energy = (S.energy || 0) + 15000000000;
+      S.total = (S.total || 0) + 15000000000;
+      setS(S);
+      updateShopUI();
+      alert('Куплено 15 млрд энергии за 10 звёзд');
+    }
+    if (t.id === 'jumpDimension'){
+      const S = getS();
+      if ((S.energy || 0) < 100000000000){ alert('Нужно 100 млрд энергии для перелёта в другое измерение'); return; }
+      S.energy = (S.energy || 0) - 100000000000;
+      S.dimension = true;
+      setS(S);
+      alert('Перелёт в другое измерение совершён! Открыто новое измерение.');
+    }
+  });
+
+  // обновление при открытии вкладки "Магазин"
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest && e.target.closest('.tabs button');
+    if (btn && btn.getAttribute('data-tab') === 'shop'){
+      updateShopUI();
+    }
+  }, true);
+
+  // Начисление звёзд за достижения (раз в секунду проверяем, какие достижения уже получены, и если новое — +1 звезда)
+  let lastAchCount = 0;
+  setInterval(function(){
+    const S = getS();
+    const achList = window.ACHIEVEMENTS || [];
+    let count = 0;
+    achList.forEach(a => { if ((S.total || 0) >= a.req) count++; });
+    if (count > lastAchCount){
+      const diff = count - lastAchCount;
+      S.stars = (S.stars || 0) + diff;
+      setS(S);
+      updateShopUI();
+    }
+    lastAchCount = count;
+  }, 2000);
+})();
+</script>
+
+
+<script>
+(function(){
+  const SLOTS = [
+    { id:'s1', stars:1, energy:1000000000, label:'1 млрд энергии — 1 ★' },
+    { id:'s2', stars:25, energy:10000000000, label:'10 млрд энергии — 25 ★' },
+    { id:'s3', stars:100, energy:50000000000, label:'50 млрд энергии — 100 ★' },
+    { id:'s4', stars:250, energy:150000000000, label:'150 млрд энергии — 250 ★' },
+    { id:'s5', stars:500, energy:400000000000, label:'400 млрд энергии — 500 ★' }
+  ];
+  function getS(){ try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0}; } catch(e){ return {energy:0,total:0,stars:0}; } }
+  function setS(S){ localStorage.setItem('orbital', JSON.stringify(S)); }
+  function renderShop(){
+    const S = getS();
+    const starEl = document.getElementById('starBal');
+    if (starEl) starEl.textContent = S.stars || 0;
+    const box = document.getElementById('shopSlots');
+    if (!box) return;
+    box.innerHTML = '';
+    SLOTS.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'main';
+      btn.style.width = '100%';
+      btn.style.margin = '6px 0';
+      btn.textContent = s.label;
+      btn.onclick = () => {
+        const cur = getS();
+        if ((cur.stars || 0) < s.stars){ alert('Недостаточно звёзд. Нужно ' + s.stars + ' ★'); return; }
+        cur.stars -= s.stars;
+        cur.energy = (cur.energy || 0) + s.energy;
+        cur.total = (cur.total || 0) + s.energy;
+        setS(cur);
+        renderShop();
+        alert('Куплено: ' + s.label);
+      };
+      box.appendChild(btn);
+    });
+  }
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest && e.target.closest('.tabs button');
+    if (btn && btn.getAttribute('data-tab') === 'shop') renderShop();
+  }, true);
+  document.addEventListener('DOMContentLoaded', renderShop);
+})();
+</script>
+
+
+<script>
+(function(){
+  
+  const SHIPS = [
+    // === Лёгкие / базовые ===
+    { id:'gc1', name:'General Contact Unit', class:'GCU', desc:'Корабль общего контакта: разведка, дипломатия, мягкая сила.', energy:500000000, stars:5, svg:'<rect x="20" y="30" width="160" height="40" rx="20"/><circle cx="100" cy="50" r="12"/><path d="M40 50h120M100 30v40"/>' },
+    { id:'gc2', name:'General Contact Unit II', class:'GCU', desc:'Улучшенный контактный корабль с расширенной сенсорикой.', energy:1000000000, stars:8, svg:'<rect x="15" y="30" width="170" height="40" rx="20"/><circle cx="100" cy="50" r="14"/><path d="M35 50h130M100 26v48"/>' },
+    { id:'ld1', name:'Light Drone', class:'LD', desc:'Лёгкий дрон-разведчик, быстрый и незаметный.', energy:200000000, stars:2, svg:'<circle cx="100" cy="50" r="16"/><path d="M84 50h32M100 34v32"/>' },
+    { id:'rou1', name:'Rapid Offensive Unit', class:'ROU', desc:'Быстрый ударный корабль: скорость, огонь, манёвр.', energy:2000000000, stars:15, svg:'<polygon points="20,50 100,20 180,50 100,80"/><circle cx="100" cy="50" r="8"/><path d="M60 50h80"/>' },
+    { id:'rou2', name:'Rapid Offensive Unit II', class:'ROU', desc:'Модернизированный ROU с усиленными двигателями.', energy:3500000000, stars:25, svg:'<polygon points="10,50 100,15 190,50 100,85"/><circle cx="100" cy="50" r="10"/><path d="M50 50h100"/>' },
+
+    // === Средние ===
+    { id:'msv1', name:'Medium Systems Vehicle', class:'MSV', desc:'Средний системный корабль: транспорт, поддержка, исследования.', energy:5000000000, stars:30, svg:'<rect x="20" y="25" width="160" height="50" rx="10"/><circle cx="60" cy="50" r="10"/><circle cx="140" cy="50" r="10"/><path d="M60 50h80"/>' },
+    { id:'msv2', name:'Medium Systems Vehicle II', class:'MSV', desc:'Усиленный MSV с расширенными ангарами.', energy:7000000000, stars:45, svg:'<rect x="10" y="25" width="180" height="50" rx="10"/><circle cx="50" cy="50" r="10"/><circle cx="100" cy="50" r="10"/><circle cx="150" cy="50" r="10"/><path d="M50 50h100"/>' },
+    { id:'lsv', name:'Limited Systems Vehicle', class:'LSV', desc:'Ограниченный системный аппарат: небольшая автономия.', energy:9000000000, stars:60, svg:'<rect x="30" y="30" width="140" height="40" rx="8"/><path d="M50 30v40M150 30v40M80 50h40"/>' },
+    { id:'gsv1', name:'General Systems Vehicle', class:'GSV', desc:'Огромный системный аппарат: город, фабрика, флот.', energy:12000000000, stars:80, svg:'<rect x="10" y="20" width="180" height="60" rx="8"/><rect x="30" y="35" width="30" height="30"/><rect x="70" y="35" width="30" height="30"/><rect x="110" y="35" width="30" height="30"/><rect x="150" y="35" width="20" height="30"/>' },
+    { id:'gsv2', name:'General Systems Vehicle II', class:'GSV', desc:'Улучшенный GSV: больше секций, больше возможностей.', energy:20000000000, stars:120, svg:'<rect x="5" y="20" width="190" height="60" rx="8"/><rect x="25" y="35" width="25" height="30"/><rect x="60" y="35" width="25" height="30"/><rect x="95" y="35" width="25" height="30"/><rect x="130" y="35" width="25" height="30"/><rect x="165" y="35" width="20" height="30"/>' },
+
+    // === Тяжёлые / специальные ===
+    { id:'sv1', name:'Sleeper Service', class:'GSV', desc:'Корабль-легенда: спящий, но готовый проснуться.', energy:50000000000, stars:250, svg:'<rect x="10" y="30" width="180" height="40" rx="10"/><path d="M20 50h160M50 30v40M150 30v40"/><circle cx="100" cy="50" r="6"/>' },
+    { id:'sv2', name:'Sleeper Service II', class:'GSV', desc:'Улучшенная версия легендарного Sleeper Service.', energy:80000000000, stars:400, svg:'<rect x="5" y="30" width="190" height="40" rx="10"/><path d="M15 50h170M40 30v40M160 30v40"/><circle cx="100" cy="50" r="8"/>' },
+    { id:'ex', name:'Excession', class:'Excession', desc:'Неизвестный объект за пределами понимания Культуры.', energy:200000000000, stars:1000, svg:'<circle cx="100" cy="50" r="30"/><circle cx="100" cy="50" r="12"/><path d="M70 50h60M100 20v60"/>' },
+    { id:'azad', name:'Azad Empire Dreadnought', class:'Azad', desc:'Тяжёлый корабль империи Азад: мощь и страх.', energy:150000000000, stars:800, svg:'<polygon points="20,50 100,10 180,50 100,90"/><rect x="80" y="40" width="40" height="20"/>' },
+    { id:'aff', name:'Affront Battlecruiser', class:'Affront', desc:'Агрессивный корабль Аффронта: хаос и разрушение.', energy:100000000000, stars:600, svg:'<polygon points="10,50 100,20 190,50 100,80"/><circle cx="100" cy="50" r="6"/><path d="M30 50h140"/>' },
+
+    // === Флот / спецназначение ===
+    { id:'sc1', name:'Special Circumstances Ship', class:'SC', desc:'Корабль Особых Обстоятельств: тёмные операции, скрытность.', energy:30000000000, stars:180, svg:'<rect x="20" y="30" width="160" height="40" rx="12"/><circle cx="100" cy="50" r="10"/><path d="M60 50h80"/>' },
+    { id:'sc2', name:'Special Circumstances Ship II', class:'SC', desc:'Улучшенный SC-корабль с маскировкой.', energy:45000000000, stars:220, svg:'<rect x="15" y="30" width="170" height="40" rx="12"/><circle cx="100" cy="50" r="12"/><path d="M55 50h90"/>' },
+    { id:'hc', name:'Heavy Cruiser', class:'HC', desc:'Тяжёлый крейсер: огневая мощь и броня.', energy:60000000000, stars:300, svg:'<rect x="10" y="35" width="180" height="30" rx="6"/><circle cx="100" cy="50" r="8"/><path d="M30 50h140"/>' },
+    { id:'lc', name:'Light Cruiser', class:'LC', desc:'Лёгкий крейсер: манёвренность и скорость.', energy:25000000000, stars:150, svg:'<rect x="20" y="35" width="160" height="30" rx="6"/><circle cx="100" cy="50" r="6"/><path d="M50 50h100"/>' },
+    { id:'car', name:'Carrier', class:'CV', desc:'Авианосец: база для дронов и истребителей.', energy:70000000000, stars:350, svg:'<rect x="10" y="25" width="180" height="50" rx="10"/><rect x="30" y="40" width="30" height="20"/><rect x="80" y="40" width="30" height="20"/><rect x="130" y="40" width="30" height="20"/>' },
+
+    // === Исследовательские / научные ===
+    { id:'rs1', name:'Research Ship', class:'RS', desc:'Научно-исследовательский корабль: открытия и анализ.', energy:15000000000, stars:100, svg:'<circle cx="100" cy="50" r="20"/><path d="M100 30v40M80 50h40"/>' },
+    { id:'rs2', name:'Research Ship II', class:'RS', desc:'Продвинутый исследовательский корабль.', energy:22000000000, stars:130, svg:'<circle cx="100" cy="50" r="24"/><path d="M100 26v48M76 50h48"/>' },
+    { id:'col', name:'Colony Ship', class:'CS', desc:'Корабль-колония: перевозка и terraforming.', energy:30000000000, stars:160, svg:'<rect x="15" y="30" width="170" height="40" rx="10"/><circle cx="50" cy="50" r="8"/><circle cx="100" cy="50" r="8"/><circle cx="150" cy="50" r="8"/>' },
+    { id:'miner', name:'Mining Vessel', class:'MV', desc:'Добывающий корабль: ресурсы и переработка.', energy:18000000000, stars:110, svg:'<rect x="20" y="30" width="160" height="40" rx="8"/><path d="M40 50h40M120 50h40"/>' },
+    { id:'scout', name:'Scout Drone', class:'SD', desc:'Дрон-разведчик: быстрый обзор систем.', energy:5000000000, stars:35, svg:'<circle cx="100" cy="50" r="14"/><path d="M86 50h28M100 36v28"/>' }
+  ];
+
+
+  function getS(){ try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0,ships:{}}; } catch(e){ return {energy:0,total:0,stars:0,ships:{}}; } }
+  function setS(S){ localStorage.setItem('orbital', JSON.stringify(S)); }
+  function fmt(n){ return n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n; }
+
+  window.renderShips = function renderShips(){
+    const box = document.getElementById('shipsGrid');
+    if (!box) return;
+    const S = getS();
+    S.ships = S.ships || {};
+    box.innerHTML = '';
+    SHIPS.forEach(sh => {
+      const built = !!S.ships[sh.id];
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML =
+        '<div style="display:flex;gap:12px;align-items:center">' +
+          '<svg viewBox="0 0 200 100" width="120" height="60" style="flex:0 0 120px;stroke:#00ff41;fill:none;stroke-width:1.5">' + sh.svg + '</svg>' +
+          '<div style="flex:1">' +
+            '<b>' + sh.name + '</b> <span style="opacity:0.7">(' + sh.class + ')</span><br>' +
+            '<span style="font-size:11px;opacity:0.8">' + sh.desc + '</span><br>' +
+            '<span style="font-size:11px">Цена: ' + fmt(sh.energy) + ' энергии' + (sh.stars ? ' + ' + sh.stars + ' ★' : '') + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<button class="main" style="width:100%;margin-top:8px" data-ship="' + sh.id + '">' + (built ? 'ПОСТРОЕН' : 'ПОСТРОИТЬ') + '</button>';
+      box.appendChild(card);
+    });
+  }
+
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest && e.target.closest('button[data-ship]');
+    if (btn){
+      const id = btn.getAttribute('data-ship');
+      const sh = SHIPS.find(s => s.id === id);
+      if (!sh) return;
+      const S = getS();
+      S.ships = S.ships || {};
+      if (S.ships[id]){ alert('Корабль уже построен'); return; }
+      if ((S.energy || 0) < sh.energy || (S.stars || 0) < (sh.stars || 0)){
+        alert('Недостаточно ресурсов: нужно ' + fmt(sh.energy) + ' энергии' + (sh.stars ? ' и ' + sh.stars + ' ★' : ''));
+        return;
+      }
+      S.energy -= sh.energy;
+      S.stars = (S.stars || 0) - (sh.stars || 0);
+      S.ships[id] = true;
+      setS(S);
+      renderShips();
+      alert('Построен: ' + sh.name);
+    }
+    const tab = e.target.closest && e.target.closest('.tabs button');
+    if (tab && tab.getAttribute('data-tab') === 'ships') renderShips();
+  }, true);
+
+  window.renderShips = renderShips;
+document.addEventListener('DOMContentLoaded', renderShips);
+})();
+</script>
+
+
+document.addEventListener('click', function(e){
+  const btn = e.target.closest && e.target.closest('.tabs button');
+  if (btn && btn.getAttribute('data-tab') === 'ships'){
+    if (typeof renderShips === 'function') renderShips();
+    else {
+      // если renderShips не в глобальной области — попробуем вызвать из замыкания через событие
+      document.dispatchEvent(new Event('renderShipsRequest'));
+    }
+  }
+}, true);
 </script>
 </body>
 </html>
