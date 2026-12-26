@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Δ Delta Lab — Навигационный терминал</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:#00ff41;font-family:'Share Tech Mono',monospace;min-height:100vh;padding:20px;overflow:hidden}
+.hud{position:fixed;top:20px;left:20px;font-size:12px;line-height:1.6;z-index:10;pointer-events:none;text-shadow:0 0 8px #00ff41}
+.hud b{font-size:14px}
+.panel{position:fixed;bottom:20px;left:20px;font-size:11px;opacity:0.75;z-index:10;pointer-events:none}
+.panel span{color:#00ff41}
+canvas{display:block;width:100vw;height:100vh;cursor:crosshair}
+.scan{position:fixed;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(0deg, rgba(0,255,65,0.03) 0px, rgba(0,255,65,0.03) 1px, transparent 1px, transparent 3px);mix-blend-mode:screen}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:6;box-shadow:inset 0 0 160px rgba(0,0,0,0.9)}
+a.back{position:fixed;top:20px;right:20px;color:#00ff41;text-decoration:none;border:1px solid #00ff41;padding:6px 12px;border-radius:6px;font-size:12px;z-index:20}
+a.back:hover{background:#00ff41;color:#000}
+
+#startBtn, #exploreBtn{
+  position:fixed;left:50%;bottom:60px;transform:translateX(-50%);
+  display:none;z-index:30;
+  background:#000;color:#00ff41;border:1px solid #00ff41;border-radius:8px;
+  padding:12px 28px;font-family:inherit;font-size:14px;letter-spacing:2px;
+  cursor:pointer;text-shadow:0 0 8px #00ff41;box-shadow:0 0 20px rgba(0,255,65,0.2);
+}
+#startBtn:hover, #exploreBtn:hover{background:#00ff41;color:#000;box-shadow:0 0 25px #00ff41}
+#startBtn:disabled, #exploreBtn:disabled{opacity:0.4;cursor:default;box-shadow:none}
+#exploreBtn{bottom:120px;}
+
+#arrival{
+  position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  z-index:40;pointer-events:none;
+}
+#arrival .box{
+  background:rgba(0,0,0,0.85);border:1px solid #00ff41;border-radius:12px;
+  padding:24px 40px;text-align:center;box-shadow:0 0 40px rgba(0,255,65,0.4);
+  animation:pulse 1.4s ease-in-out infinite;
+}
+#arrival h2{font-size:20px;letter-spacing:3px;text-shadow:0 0 15px #00ff41}
+#arrival p{font-size:13px;opacity:0.8;margin-top:8px}
+@keyframes pulse{0%,100%{box-shadow:0 0 20px rgba(0,255,65,0.3)}50%{box-shadow:0 0 45px rgba(0,255,65,0.6)}}
+
+#sysOverlay{
+  position:fixed;inset:0;z-index:50;display:none;
+  background:rgba(0,5,0,0.92);
+}
+#sysCanvas{display:block;width:100vw;height:100vh;cursor:pointer}
+#sysHud{
+  position:fixed;top:20px;left:20px;font-size:12px;line-height:1.6;z-index:60;
+  pointer-events:none;text-shadow:0 0 8px #00ff41;
+}
+#sysClose{
+  position:fixed;top:20px;right:20px;z-index:60;background:#000;color:#00ff41;
+  border:1px solid #00ff41;border-radius:6px;padding:8px 14px;font-family:inherit;
+  font-size:12px;cursor:pointer;
+}
+#sysClose:hover{background:#00ff41;color:#000}
+#planetPanel{
+  position:fixed;top:80px;left:20px;width:320px;max-height:60vh;overflow-y:auto;
+  border:1px solid #00ff41;border-radius:8px;padding:12px;background:rgba(0,0,0,0.85);
+  font-size:12px;line-height:1.6;z-index:60;display:none;
+}
+#planetPanel h3{margin-bottom:8px;letter-spacing:2px}
+#planetPanel .btn{
+  margin-top:10px;background:#00ff41;color:#000;border:none;border-radius:6px;
+  padding:8px 12px;font-family:inherit;font-weight:bold;cursor:pointer;font-size:12px;
+}
+#planetPanel .btn:hover{box-shadow:0 0 12px #00ff41}
+
+
+
+#planetPanel{
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+#planetPanel.fade-out{
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+@media (max-width: 700px){
+  body{padding:0}
+  .hud{top:10px;left:10px;font-size:10px;line-height:1.4;max-width:60vw}
+  .hud b{font-size:12px}
+  .panel{display:none}
+  a.back{top:10px;right:10px;font-size:11px;padding:5px 10px}
+  #startBtn, #exploreBtn{
+    left:50%;bottom:calc(20px + env(safe-area-inset-bottom));
+    padding:14px 22px;font-size:14px;width:auto;min-width:220px;
+  }
+  #exploreBtn{bottom:calc(80px + env(safe-area-inset-bottom))}
+  #arrival .box{padding:18px 20px;margin:0 16px}
+  #arrival h2{font-size:16px}
+  #sysHud{top:10px;left:10px;font-size:10px;max-width:60vw}
+  #sysClose{top:10px;right:10px;font-size:11px;padding:6px 10px}
+  #planetPanel{
+    top:auto;bottom:0;left:0;right:0;width:auto;max-height:45vh;
+    border-radius:14px 14px 0 0;border-left:none;border-right:none;border-bottom:none;
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+  
+  
+}
+
+
+
+@media (max-width: 700px){
+  
+}
+
+#exploredList{
+  position:fixed;bottom:20px;right:20px;width:280px;max-height:40vh;overflow-y:auto;
+  border:1px solid #00ff41;border-radius:8px;padding:10px;background:rgba(0,0,0,0.85);
+  font-size:11px;line-height:1.5;z-index:70;
+}
+#exploredList h4{font-size:12px;letter-spacing:2px;margin-bottom:6px}
+@media (max-width: 700px){
+  #exploredList{
+    bottom:calc(12px + env(safe-area-inset-bottom));right:10px;width:170px;max-height:28vh;
+    font-size:10px;padding:8px;
+  }
+}
+
+#exploredList{display:none !important}
+#exploredBtn{
+  position:fixed;top:60px;right:20px;z-index:80;
+  background:#000;color:#00ff41;border:1px solid #00ff41;border-radius:8px;
+  padding:8px 14px;font-family:inherit;font-size:12px;cursor:pointer;
+}
+#exploredBtn:hover{background:#00ff41;color:#000}
+#exploredModal{
+  position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.8);padding:20px;
+}
+#exploredModal.on{display:flex}
+#exploredModal .box{
+  background:#0d1a0d;border:1px solid #00ff41;border-radius:12px;
+  padding:20px;max-width:420px;width:100%;max-height:80vh;overflow-y:auto;
+  font-size:12px;line-height:1.6;color:#00ff41;
+}
+#exploredModal .box h3{margin-bottom:10px;letter-spacing:2px}
+#exploredModal .close{
+  float:right;cursor:pointer;font-size:18px;opacity:0.7;
+}
+
+#shopModal{
+  position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.85);padding:20px;
+}
+#shopModal.on{display:flex}
+#shopModal .box{
+  background:#0d1a0d;border:1px solid #00ff41;border-radius:12px;
+  padding:20px;max-width:420px;width:100%;color:#00ff41;font-size:13px;line-height:1.6;
+}
+#shopModal .box h3{margin-bottom:10px;letter-spacing:2px}
+#shopModal .box .close{float:right;cursor:pointer;font-size:18px;opacity:0.7}
+#shopModal .shop-btn{
+  display:block;width:100%;margin:8px 0;background:#000;color:#00ff41;
+  border:1px solid #00ff41;border-radius:8px;padding:10px;font-family:inherit;
+  font-size:13px;cursor:pointer;text-align:left;
+}
+#shopModal .shop-btn:hover{background:#00ff41;color:#000}
+
+#exploredBtn{z-index:120 !important;pointer-events:auto !important}
+#exploredModal{z-index:130 !important}
+
+#exploredModal .box .close{position:relative;z-index:200;}
+#planetVisitModal{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);padding:20px;}
+#planetVisitModal.on{display:flex}
+#planetVisitModal .box{background:#0d1a0d;border:1px solid #00ff41;border-radius:12px;padding:20px;max-width:420px;width:100%;color:#00ff41;font-size:13px;line-height:1.6;}
+#planetVisitModal .close{float:right;cursor:pointer;font-size:18px;opacity:0.7;}
+#planetVisitModal .btn{display:block;width:100%;margin:8px 0;background:#000;color:#00ff41;border:1px solid #00ff41;border-radius:8px;padding:10px;font-family:inherit;font-size:13px;cursor:pointer;text-align:left;}
+#planetVisitModal .btn:hover{background:#00ff41;color:#000;}
+.incognito-overlay{position:fixed;inset:0;pointer-events:none;z-index:145;background:radial-gradient(circle at 50% 50%, rgba(0,255,65,0.06), transparent 70%);mix-blend-mode:screen;}
+
+a.back{display:none !important;}
+
+#incognitoPrep{position:fixed;inset:0;z-index:160;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);padding:20px;}
+#incognitoPrep.on{display:flex}
+#incognitoPrep .box{background:#0d1a0d;border:1px solid #00ff41;border-radius:12px;padding:20px;max-width:420px;width:100%;color:#00ff41;font-size:13px;line-height:1.6;text-align:center;}
+#incognitoPrep .bar{height:8px;background:#000;border:1px solid #00ff41;border-radius:6px;overflow:hidden;margin:12px 0;}
+#incognitoPrep .bar > div{height:100%;width:0%;background:#00ff41;transition:width 1s linear;}
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div class="hud" id="hud"></div>
+<div class="panel">ЛКМ — выбрать звезду / добавить точку · ПКМ — сброс · <span>SCROLL</span> — масштаб</div>
+<div class="scan"></div>
+<div class="vignette"></div>
+
+<button id="exploredBtn">ИЗУЧЕННЫЕ</button>
+<div id="exploredModal">
+  <div class="box">
+    <span class="close" id="exploredClose">✕</span>
+    <h3>ИЗУЧЕННЫЕ ПЛАНЕТЫ</h3>
+    <div id="exploredListModal"></div>
+  </div>
+</div>
+
+<button id="startBtn">НАЧАТЬ ПОЛЁТ</button>
+<button id="exploreBtn">ИЗУЧИТЬ СИСТЕМУ</button>
+<div id="arrival"><div class="box"><h2 id="arrivalTitle">ПРИБЫТИЕ</h2><p id="arrivalSub">—</p></div></div>
+<div id="exploredList"></div>
+
+<div id="sysOverlay">
+  <canvas id="sysCanvas"></canvas>
+  <div id="sysHud"></div>
+  <button id="sysClose">← ВЕРНУТЬСЯ К КАРТЕ</button>
+  <div id="planetPanel"></div>
+  <div id="exploredList"></div>
+</div>
+
+<script>
+/* ============ КАРТА ГАЛАКТИКИ ============ */
+const canvas = document.getElementById('map');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize(){
+  DPR = window.devicePixelRatio || 1;
+  W = canvas.width = window.innerWidth * DPR;
+  H = canvas.height = window.innerHeight * DPR;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+let seed = 1337;
+function rnd(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const stars = [];
+for (let i = 0; i < 70; i++){
+  stars.push({
+    x: (rnd() - 0.5) * 2000,
+    y: (rnd() - 0.5) * 1400,
+    r: 1 + rnd() * 2.2,
+    name: 'S-' + String(100 + i).padStart(3,'0'),
+    type: rnd() > 0.85 ? 'anomaly' : (rnd() > 0.7 ? 'radiation' : 'normal')
+  });
+}
+
+stars.push({ x: 0, y: 0, r: 3.5, name: 'SOL', type: 'home' });
+
+const cam = { x: 0, y: 0, zoom: 0.7 };
+const ship = { x: 0, y: 0 };
+let route = [];
+let travel = null;
+let arrived = false;
+
+
+/* ===== Связка с Culture Orbital: энергия ===== */
+function getOrbitalState(){
+  try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0}; }
+  catch(e){ return {energy:0,total:0}; }
+}
+function setOrbitalEnergy(val){
+  try {
+    const S = JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0};
+    S.energy = val;
+    localStorage.setItem('orbital', JSON.stringify(S));
+  } catch(e){}
+}
+function flightCost(routePoints){
+  if (!routePoints || routePoints.length < 2) return 1000000000;
+  let len = 0;
+  for (let i=1;i<routePoints.length;i++){
+    len += Math.hypot(routePoints[i].x-routePoints[i-1].x, routePoints[i].y-routePoints[i-1].y);
+  }
+  const extra = Math.floor(len / 500) * 1000000000;
+  return 1000000000 + extra;
+}
+
+const startBtn = document.getElementById('startBtn');
+const exploreBtn = document.getElementById('exploreBtn');
+const arrivalEl = document.getElementById('arrival');
+const arrivalTitle = document.getElementById('arrivalTitle');
+const arrivalSub = document.getElementById('arrivalSub');
+
+canvas.addEventListener('click', e => {
+  if (travel || arrived) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left - W/(2*DPR)) / cam.zoom + cam.x;
+  const my = (e.clientY - rect.top - H/(2*DPR)) / cam.zoom + cam.y;
+  let nearest = null, minD = Infinity;
+  for (const s of stars){
+    const d = Math.hypot(s.x - mx, s.y - my);
+    if (d < minD){ minD = d; nearest = s; }
+  }
+  if (nearest && minD < 80){
+    route.push({x: nearest.x, y: nearest.y, name: nearest.name, type: nearest.type});
+    log('Курс добавлен: ' + nearest.name + (nearest.type !== 'normal' ? ' ['+nearest.type.toUpperCase()+']' : ''));
+    if (nearest.type === 'anomaly') log('ВНИМАНИЕ: аномалия на курсе');
+    if (nearest.type === 'radiation') log('ВНИМАНИЕ: радиационный фон');
+    startBtn.style.display = 'block';
+    exploreBtn.style.display = 'none';
+    arrived = false;
+    arrivalEl.style.display = 'none';
+  }
+});
+
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (travel) return;
+  route = [];
+  arrived = false;
+  arrivalEl.style.display = 'none';
+  startBtn.style.display = 'none';
+  exploreBtn.style.display = 'none';
+  log('Курс сброшен');
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.zoom = Math.max(0.3, Math.min(2.5, cam.zoom - e.deltaY * 0.001));
+}, {passive:false});
+
+startBtn.addEventListener('click', () => {
+  if (!route.length || travel) return;
+  const pts = [{x: ship.x, y: ship.y}].concat(route);
+  let total = 0;
+  for (let i=1;i<pts.length;i++) total += Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+  const cost = flightCost(pts);
+  const S = getOrbitalState();
+  if ((S.energy || 0) < cost){
+    const need = (cost - (S.energy || 0));
+    openShop(need, cost);
+    return;
+  }
+  setOrbitalEnergy((S.energy || 0) - cost);
+  log('Стоимость полёта: ' + cost.toLocaleString() + ' энергии. Списано.');
+  const duration = Math.min(120, Math.max(30, total / 20));
+  travel = { pts, index: 0, t: 0, elapsed: 0, duration, targetName: route[route.length-1].name, cost };
+  startBtn.disabled = true;
+  startBtn.textContent = 'ПОЛЁТ...';
+  exploreBtn.style.display = 'none';
+  log('Старт полёта к ' + travel.targetName);
+});
+
+const logLines = [];
+function log(msg){
+  const t = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  logLines.unshift('[' + t + '] ' + msg);
+  if (logLines.length > 8) logLines.pop();
+}
+function updateHud(){
+  const hud = document.getElementById('hud');
+  let status = 'STANDBY';
+  if (travel) status = 'IN FLIGHT';
+  else if (arrived) status = 'ARRIVED';
+  else if (route.length) status = 'COURSE SET';
+  hud.innerHTML =
+    '<b>Δ NAVIGATION TERMINAL</b><br>' +
+    'СЕКТОР: ' + (cam.x|0) + ':' + (cam.y|0) + ' · ZOOM ' + cam.zoom.toFixed(2) + '<br>' +
+    'СТАТУС: ' + status + '<br>' +
+    'ТОЧЕК КУРСА: ' + route.length + '<br>' +
+    (route.length ? 'СТОИМОСТЬ ПОЛЁТА: ' + flightCost([{x:ship.x,y:ship.y}].concat(route)).toLocaleString() + '<br>' : '') +
+    (travel ? 'ПРОГРЕСС: ' + Math.round((travel.elapsed/travel.duration)*100) + '%<br>' : '') +
+    '<br>' + logLines.map(l => '&gt; ' + l).join('<br>');
+}
+
+function drawShip(x, y, angle){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.strokeStyle = '#00ff41';
+  ctx.fillStyle = 'rgba(0,255,65,0.15)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(10, 0);
+  ctx.lineTo(-6, 6);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-6, -6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(W/2, H/2);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+
+  // Сетка — бесконечная в экранных координатах (не обрывается и не дублируется)
+  // Безопасная сетка: без дублей, с ограничением количества линий
+  const gridStep = 100;
+  const halfW = (W/(2*cam.zoom))/DPR;
+  const halfH = (H/(2*cam.zoom))/DPR;
+  const viewLeft = cam.x - halfW;
+  const viewRight = cam.x + halfW;
+  const viewTop = cam.y - halfH;
+  const viewBottom = cam.y + halfH;
+  const startX = Math.ceil(viewLeft / gridStep) * gridStep;
+  const startY = Math.ceil(viewTop / gridStep) * gridStep;
+  ctx.strokeStyle = 'rgba(0,255,65,0.08)';
+  ctx.lineWidth = 1;
+  let count = 0;
+  for (let x = startX; x <= viewRight && count < 200; x += gridStep, count++){
+    ctx.beginPath(); ctx.moveTo(x, viewTop); ctx.lineTo(x, viewBottom); ctx.stroke();
+  }
+  count = 0;
+  for (let y = startY; y <= viewBottom && count < 200; y += gridStep, count++){
+    ctx.beginPath(); ctx.moveTo(viewLeft, y); ctx.lineTo(viewRight, y); ctx.stroke();
+  }
+
+  if (route.length){
+    const pts = travel ? travel.pts : [{x: ship.x, y: ship.y}].concat(route);
+    ctx.strokeStyle = '#00ff41';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const dashOffset = (Date.now() / 30) % 24;
+    ctx.strokeStyle = 'rgba(0,255,65,0.9)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 21]);
+    ctx.lineDashOffset = -dashOffset;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+  }
+
+  for (const s of stars){
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = s.type === 'anomaly' ? '#ff4444' : (s.type === 'radiation' ? '#ffaa00' : (s.type === 'home' ? '#ffff66' : '#00ff41'));
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.font = '10px Share Tech Mono';
+    ctx.fillStyle = 'rgba(0,255,65,0.55)';
+    ctx.fillText(s.name, s.x + 6, s.y - 6);
+  }
+
+  let angle = 0;
+  if (travel){
+    const pts = travel.pts;
+    const globalT = travel.elapsed / travel.duration;
+    let totalLen = 0;
+    const segLens = [];
+    for (let i=1;i<pts.length;i++){
+      const l = Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+      segLens.push(l); totalLen += l;
+    }
+    let targetLen = globalT * totalLen;
+    let acc = 0;
+    let curX = pts[0].x, curY = pts[0].y;
+    for (let i=0;i<segLens.length;i++){
+      if (acc + segLens[i] >= targetLen){
+        const localT = (targetLen - acc) / segLens[i];
+        curX = pts[i].x + (pts[i+1].x - pts[i].x) * localT;
+        curY = pts[i].y + (pts[i+1].y - pts[i].y) * localT;
+        angle = Math.atan2(pts[i+1].y - pts[i].y, pts[i+1].x - pts[i].x);
+        break;
+      }
+      acc += segLens[i];
+    }
+    ship.x = curX; ship.y = curY;
+    drawShip(ship.x, ship.y, angle);
+  } else {
+    if (route.length) angle = Math.atan2(route[0].y - ship.y, route[0].x - ship.x);
+    drawShip(ship.x, ship.y, angle);
+  }
+
+  ctx.restore();
+
+  const scanY = (Date.now() / 20) % H;
+  ctx.fillStyle = 'rgba(0,255,65,0.04)';
+  ctx.fillRect(0, scanY, W, 2);
+
+  if (travel){
+    const dt = 1/60;
+    travel.elapsed += dt;
+    if (travel.elapsed >= travel.duration){
+      travel = null;
+      arrived = true;
+      startBtn.style.display = 'none';
+      startBtn.disabled = false;
+      startBtn.textContent = 'НАЧАТЬ ПОЛЁТ';
+      exploreBtn.style.display = 'block';
+      arrivalTitle.textContent = 'МЫ ПРИБЫЛИ';
+      arrivalSub.textContent = 'Система: ' + route[route.length-1].name;
+      arrivalEl.style.display = 'flex';
+      log('Прибытие в систему ' + route[route.length-1].name);
+    }
+  }
+
+  updateHud();
+  requestAnimationFrame(draw);
+}
+log('Терминал инициализирован');
+log('Ожидание ввода курса');
+draw();
+
+/* ============ ДАННЫЕ ПЛАНЕТ ============ */
+const RACES = [
+  'Арахниды','Ксеноморфы','Силикаты','Плазмоиды','Нейросеть','Хроноды','Кристаллоиды','Газожители',
+  'Механоиды','Фотоны','Тени','Литоиды','Симбионты','Химеры','Роящиеся','Акустики','Пирофоры',
+  'Криофоры','Мнемоники','Кибернетики','Биокристаллы','Эфирные','Гравитоны','Магнетики','Океаниды',
+  'Пустотники','Мицелиты','Споровые','Соляриды','Хитиновые','Электроны','Протейные','Квантовые',
+  'Хронофаги','Ферроиды','Стекловидные','Лабиринты','Големы','Морфы','Аэрофоры','Терраформы',
+  'Гидроны','Плазморфы','Нейтрино','Гравитаторы','Эхолокаторы','Кристаллы','Тканевые','Сингуляры'
+];
+const ELEMENTS = ['H','He','Li','Be','B','C','N','O','F','Ne','Na','Mg','Al','Si','P','S','Cl','Ar','K','Ca','Ti','V','Cr','Mn','Fe','Co','Ni','Cu','Zn','Ga','Ge','As','Se','Br','Kr','Rb','Sr','Y','Zr','Nb','Mo','Tc','Ru','Rh','Pd','Ag','Cd','In','Sn','Sb','Te','I','Xe','Cs','Ba','La','Ce','Pr','Nd','Pm','Sm','Eu','Gd','Tb','Dy','Ho','Er','Tm','Yb','Lu','Hf','Ta','W','Re','Os','Ir','Pt','Au','Hg','Tl','Pb','Bi','Po','At','Rn','Fr','Ra','Ac','Th','Pa','U'];
+
+function generatePlanetData(name){
+  if (name === 'SOL-Earth'){
+    return { elements: ['C','H','O','N','P','S'], hasLife: true, race: 'Люди', dist: '1.00 а.е.' };
+  }
+  const elements = [];
+  const count = 2 + Math.floor(Math.random()*5);
+  while (elements.length < count){
+    const e = ELEMENTS[Math.floor(Math.random()*ELEMENTS.length)];
+    if (!elements.includes(e)) elements.push(e);
+  }
+  const hasLife = Math.random() > 0.5;
+  const race = hasLife ? RACES[Math.floor(Math.random()*RACES.length)] : null;
+  const dist = (Math.random()*10 + 0.1).toFixed(2) + ' а.е.';
+  return { elements, hasLife, race, dist };
+}
+
+function getExplored(){
+  try { return JSON.parse(localStorage.getItem('delta_explored_planets') || '[]'); }
+  catch(e){ return []; }
+}
+function saveExplored(list){
+  localStorage.setItem('delta_explored_planets', JSON.stringify(list));
+}
+function renderExploredList(){
+  const list = getExplored();
+  const el = document.getElementById('exploredListModal') || document.getElementById('exploredList');
+  if (!el) return;
+  // Считаем изученные по системам (если system известна)
+  // Группируем по системам и считаем процент (по количеству известных планет в системе)
+  const bySystem = {};
+  for (const p of list){
+    if (p.system){
+      if (!bySystem[p.system]) bySystem[p.system] = { count: 0, total: p.systemTotal || (p.system === 'SOL' ? 8 : 24) };
+      bySystem[p.system].count++;
+    }
+  }
+  const sysLines = Object.keys(bySystem).map(s => {
+    const info = bySystem[s];
+    const pct = Math.min(100, Math.round((info.count / info.total) * 100));
+    return s + ': ' + pct + '%';
+  }).join(' · ');
+  el.innerHTML = '<h4>ИЗУЧЕННЫЕ ПЛАНЕТЫ (' + list.length + ')</h4>' +
+    (sysLines ? '<div style="opacity:0.75;margin-bottom:6px;">СИСТЕМЫ: ' + sysLines + '</div>' : '') +
+    (list.length ? list.slice().reverse().map(p => '<div style="cursor:pointer" data-planet="' + p.name + '">· ' + p.name + (p.system ? ' ('+p.system+')' : '') + (p.race ? ' ['+p.race+']' : '') + '</div>').join('') : '· пока пусто');
+}
+
+/* ============ СИСТЕМНЫЙ ВИД ============ */
+const sysOverlay = document.getElementById('sysOverlay');
+const sysCanvas = document.getElementById('sysCanvas');
+const sysCtx = sysCanvas.getContext('2d');
+const sysHud = document.getElementById('sysHud');
+const planetPanel = document.getElementById('planetPanel');
+let sysW, sysH, sysDPR;
+let sysPlanets = [];
+let sysStars = [];
+let sysTime = 0;
+let sysRunning = false;
+let sysSelected = null;
+const isMobile = window.innerWidth <= 700;
+let sysZoom = 1;
+let sysPanX = 0, sysPanY = 0;
+
+function resizeSys(){
+  sysDPR = window.devicePixelRatio || 1;
+  const rect = sysCanvas.getBoundingClientRect();
+  const cw = rect.width || window.innerWidth;
+  const ch = rect.height || window.innerHeight;
+  sysW = sysCanvas.width = cw * sysDPR;
+  sysH = sysCanvas.height = ch * sysDPR;
+  sysCanvas.style.width = cw + 'px';
+  sysCanvas.style.height = ch + 'px';
+  sysCtx.setTransform(sysDPR,0,0,sysDPR,0,0);
+}
+window.addEventListener('resize', () => { if (sysRunning) resizeSys(); });
+
+function initSystem(systemName){
+  if (systemName === 'SOL'){
+    resizeSys();
+    sysStars = [{ x: 0, y: 0, z: 0, r: 28, color: '#ffff66' }];
+    const solar = [
+      { name: 'Mercury', r: 3, orbit: 50, speed: 0.05, tilt: 0.1 },
+      { name: 'Venus', r: 4.5, orbit: 75, speed: 0.04, tilt: 0.15 },
+      { name: 'Earth', r: 5, orbit: 105, speed: 0.03, tilt: 0.2 },
+      { name: 'Mars', r: 4, orbit: 135, speed: 0.025, tilt: 0.25 },
+      { name: 'Jupiter', r: 9, orbit: 185, speed: 0.018, tilt: 0.3 },
+      { name: 'Saturn', r: 8, orbit: 235, speed: 0.014, tilt: 0.35 },
+      { name: 'Uranus', r: 6, orbit: 285, speed: 0.011, tilt: 0.4 },
+      { name: 'Neptune', r: 6, orbit: 335, speed: 0.009, tilt: 0.45 }
+    ];
+    sysPlanets = solar.map((p, i) => ({
+      parent: sysStars[0],
+      orbitR: p.orbit,
+      angle: Math.random()*Math.PI*2,
+      speed: p.speed * (Math.random() > 0.5 ? 1 : -1),
+      tilt: p.tilt,
+      r: p.r,
+      name: 'SOL-' + p.name,
+      systemName: 'SOL',
+      color: p.name === 'Earth' ? '#33ccff' : (p.name === 'Mars' ? '#ff6633' : '#00ff41'),
+      data: generatePlanetData('SOL-' + p.name)
+    }));
+    sysTime = 0;
+    sysSelected = null;
+    sysRunning = true;
+    sysOverlay.style.display = 'block';
+    planetPanel.style.display = 'none';
+    
+document.getElementById('exploredBtn').addEventListener('click', () => {
+  document.getElementById('exploredModal').classList.add('on');
+  renderExploredList();
+});
+document.getElementById('exploredClose').addEventListener('click', () => {
+  document.getElementById('exploredModal').classList.remove('on');
+});
+document.getElementById('exploredModal').addEventListener('click', (e) => {
+  if (e.target.id === 'exploredModal') e.target.classList.remove('on');
+});
+
+renderExploredList();
+    sysLoop();
+    return;
+  }
+  resizeSys();
+  sysStars = [];
+  const starCount = 2 + Math.floor(Math.random()*2);
+  for (let i=0;i<starCount;i++){
+    sysStars.push({
+      x: (Math.random()-0.5) * 300,
+      y: (Math.random()-0.5) * 200,
+      z: (Math.random()-0.5) * 200,
+      r: 18 + Math.random()*20,
+      color: i===0 ? '#00ff41' : (i===1 ? '#00ccff' : '#ffaa00')
+    });
+  }
+  sysPlanets = [];
+  const planetCount = 24;
+  for (let i=0;i<planetCount;i++){
+    const parent = sysStars[Math.floor(Math.random()*sysStars.length)];
+    const orbitR = 60 + Math.random()*260;
+    const angle0 = Math.random()*Math.PI*2;
+    const speed = (0.02 + Math.random()*0.05) * (Math.random() > 0.5 ? 1 : -1);
+    const tilt = (Math.random()-0.5) * 0.8;
+    const name = systemName + '-' + String(i+1).padStart(2,'0');
+    sysPlanets.push({
+      parent, orbitR, angle: angle0, speed, tilt,
+      r: 3 + Math.random()*7,
+      name, systemName, 
+      color: Math.random() > 0.7 ? '#00ccff' : (Math.random() > 0.5 ? '#00ff41' : '#aaffaa'),
+      data: generatePlanetData(name)
+    });
+  }
+  sysTime = 0;
+  sysPanX = 0; sysPanY = 0;
+  sysSelected = null;
+  sysRunning = true;
+  sysOverlay.style.display = 'block';
+  
+  planetPanel.style.display = 'none';
+  renderExploredList();
+  sysLoop();
+}
+
+function project(x, y, z){
+  const fov = 500;
+  const scale = (fov / (fov + z + 600)) * sysZoom;
+  return { x: sysW/2 + x * scale + sysPanX, y: sysH/2 + y * scale + sysPanY, scale };
+}
+
+function drawPlanetSphere(x, y, r, color){
+  const grd = sysCtx.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+  grd.addColorStop(0, '#ffffff');
+  grd.addColorStop(0.2, color);
+  grd.addColorStop(1, '#000000');
+  sysCtx.beginPath();
+  sysCtx.arc(x, y, r, 0, Math.PI*2);
+  sysCtx.fillStyle = grd;
+  sysCtx.fill();
+}
+
+function sysLoop(){
+  if (!sysRunning) return;
+  sysCtx.clearRect(0,0,sysW,sysH);
+  sysCtx.fillStyle = 'rgba(0,5,0,0.5)';
+  sysCtx.fillRect(0,0,sysW,sysH);
+
+  if (isMobile){
+    // ===== 2D-режим для мобилок =====
+    const cx = sysW/2, cy = sysH/2;
+    // орбиты и планеты
+    const maxOrbit = Math.max(...sysPlanets.map(p=>p.orbitR), 100);
+    const scale = Math.min(sysW, sysH) / (maxOrbit * 2.2);
+    // звезда в центре (первая)
+    const star = sysStars[0];
+    if (star){
+      const grd = sysCtx.createRadialGradient(cx, cy, 0, cx, cy, 40);
+      grd.addColorStop(0, '#ffffff');
+      grd.addColorStop(0.3, star.color || '#ffff66');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      sysCtx.beginPath();
+      sysCtx.arc(cx + sysPanX, cy + sysPanY, 40, 0, Math.PI*2);
+      sysCtx.fillStyle = grd;
+      sysCtx.fill();
+    }
+    // орбиты
+    sysCtx.strokeStyle = 'rgba(0,255,65,0.12)';
+    sysCtx.lineWidth = 1;
+    const orbitSet = new Set();
+    for (const pl of sysPlanets){
+      const r = pl.orbitR * scale;
+      const key = Math.round(r);
+      if (!orbitSet.has(key)){
+        orbitSet.add(key);
+        sysCtx.beginPath();
+        sysCtx.arc(cx + sysPanX, cy + sysPanY, r, 0, Math.PI*2);
+        sysCtx.stroke();
+      }
+    }
+    // планеты
+    sysTime += 1/60;
+    const projected = [];
+    for (const pl of sysPlanets){
+      pl.angle += pl.speed * 0.01;
+      const r = pl.orbitR * scale;
+      const px = cx + sysPanX + Math.cos(pl.angle) * r;
+      const py = cy + sysPanY + Math.sin(pl.angle) * r;
+      pl._px = px; pl._py = py; pl._scale = 1;
+      projected.push(pl);
+    }
+    for (const pl of projected){
+      const rad = pl.r + 2;
+      sysCtx.beginPath();
+      sysCtx.arc(pl._px, pl._py, rad, 0, Math.PI*2);
+      sysCtx.fillStyle = pl.color;
+      sysCtx.fill();
+      if (sysSelected === pl){
+        sysCtx.strokeStyle = '#00ff41';
+        sysCtx.lineWidth = 1.5;
+        sysCtx.beginPath();
+        sysCtx.arc(pl._px, pl._py, rad + 5, 0, Math.PI*2);
+        sysCtx.stroke();
+      }
+    }
+  } else {
+    // ===== 3D (десктоп) =====
+    for (const s of sysStars){
+      const p = project(s.x, s.y, s.z);
+      const grd = sysCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s.r * p.scale * 2);
+      grd.addColorStop(0, '#ffffff');
+      grd.addColorStop(0.3, s.color);
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      sysCtx.beginPath();
+      sysCtx.arc(p.x, p.y, s.r * p.scale, 0, Math.PI*2);
+      sysCtx.fillStyle = grd;
+      sysCtx.fill();
+    }
+
+    sysTime += 1/60;
+    const projected = [];
+    for (const pl of sysPlanets){
+      pl.angle += pl.speed * 0.01;
+      const px = pl.parent.x + Math.cos(pl.angle) * pl.orbitR;
+      const py = pl.parent.y + Math.sin(pl.angle) * pl.orbitR * pl.tilt;
+      const pz = pl.parent.z + Math.sin(pl.angle) * pl.orbitR * 0.3;
+      const p = project(px, py, pz);
+      pl._px = p.x; pl._py = p.y; pl._scale = p.scale;
+      projected.push(pl);
+    }
+    projected.sort((a,b) => a._scale - b._scale);
+    for (const pl of projected){
+      const r = pl.r * pl._scale;
+      drawPlanetSphere(pl._px, pl._py, r, pl.color);
+      if (sysSelected === pl){
+        sysCtx.strokeStyle = '#00ff41';
+        sysCtx.lineWidth = 1;
+        sysCtx.beginPath();
+        sysCtx.arc(pl._px, pl._py, r + 6, 0, Math.PI*2);
+        sysCtx.stroke();
+      }
+    }
+  }
+
+  sysHud.innerHTML =
+    '<b>Δ SYSTEM VIEW</b><br>' +
+    'ПЛАНЕТ: ' + sysPlanets.length + '<br>' +
+    (sysSelected ? 'ВЫБРАНА: ' + sysSelected.name : 'Выберите планету');
+
+  requestAnimationFrame(sysLoop);
+}
+
+
+sysCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  sysZoom = Math.max(0.5, Math.min(2.5, sysZoom - e.deltaY * 0.001));
+}, {passive:false});
+
+
+/* ===== Панорамирование системного вида ===== */
+let sysDragging = false, sysDragStart = {x:0,y:0,px:0,py:0};
+sysCanvas.addEventListener('mousedown', e => {
+  sysDragging = true;
+  sysDragStart = {x:e.clientX, y:e.clientY, px:sysPanX, py:sysPanY};
+});
+window.addEventListener('mousemove', e => {
+  if (!sysDragging) return;
+  sysPanX = sysDragStart.px + (e.clientX - sysDragStart.x);
+  sysPanY = sysDragStart.py + (e.clientY - sysDragStart.y);
+});
+window.addEventListener('mouseup', () => { sysDragging = false; });
+
+sysCanvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1){
+    const t = e.touches[0];
+    sysDragging = true;
+    sysDragStart = {x:t.clientX, y:t.clientY, px:sysPanX, py:sysPanY};
+  }
+}, {passive:true});
+sysCanvas.addEventListener('touchmove', e => {
+  if (!sysDragging || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  sysPanX = sysDragStart.px + (t.clientX - sysDragStart.x);
+  sysPanY = sysDragStart.py + (t.clientY - sysDragStart.y);
+}, {passive:true});
+sysCanvas.addEventListener('touchend', () => { sysDragging = false; });
+
+sysCanvas.addEventListener('click', e => {
+  const rect = sysCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  let best = null, bestD = Infinity;
+  for (const pl of sysPlanets){
+    if (pl._px === undefined) continue;
+    const d = Math.hypot(pl._px - mx, pl._py - my);
+    const r = pl.r * pl._scale + 10;
+    if (d < r && d < bestD){ bestD = d; best = pl; }
+  }
+  if (best){
+    sysSelected = best;
+    showPlanetPanel(best);
+    log('Изучена планета: ' + best.name);
+  }
+});
+
+function showPlanetPanel(pl){
+  const d = pl.data;
+  planetPanel.style.display = 'block';
+  planetPanel.innerHTML =
+    '<h3>' + pl.name + '</h3>' +
+    'Расстояние до звезды: ' + d.dist + '<br>' +
+    'Полезные элементы: ' + d.elements.join(', ') + '<br>' +
+    'Живые существа: ' + (d.hasLife ? 'ДА — раса: ' + d.race : 'НЕТ') + '<br>' +
+    '<button class="btn" id="addExploredBtn">ДОБАВИТЬ В ИЗУЧЕННЫЕ (50 000 000)</button>' +
+    '<button class="btn" id="startMiningBtn" style="margin-top:6px">НАЧАТЬ ДОБЫЧУ (2 000 000 000)</button>';
+  document.getElementById('addExploredBtn').onclick = () => {
+    const S = getOrbitalFull();
+    const COST = 50000000;
+    if ((S.energy || 0) < COST){
+      if (typeof openShop === 'function') openShop(COST - (S.energy || 0), COST);
+      else alert('Недостаточно энергии для изучения (нужно 50 000 000).');
+      return;
+    }
+    S.energy = (S.energy || 0) - COST;
+    setOrbitalFull(S);
+    const list = getExplored();
+    if (!list.find(p => p.name === pl.name)){
+      list.push({ name: pl.name, race: d.race || null, elements: d.elements, dist: d.dist, system: pl.systemName || null, systemTotal: sysPlanets.length });
+      saveExplored(list);
+      renderExploredList();
+      log('Планета добавлена в изученные: ' + pl.name + ' (-50 000 000 энергии)');
+    }
+    // плавно растворяем панель
+    planetPanel.classList.add('fade-out');
+    setTimeout(() => {
+      planetPanel.style.display = 'none';
+      planetPanel.classList.remove('fade-out');
+    }, 500);
+    sysSelected = null; // сброс выбора, чтобы можно было выбрать следующую
+  };
+}
+
+document.getElementById('sysClose').addEventListener('click', () => {
+  sysRunning = false;
+  sysOverlay.style.display = 'none';
+  
+  planetPanel.style.display = 'none';
+  arrived = false;               // сброс прибытия, чтобы можно было проложить новый курс
+  exploreBtn.style.display = 'none';
+  startBtn.style.display = 'block';
+  startBtn.disabled = false;
+  startBtn.textContent = 'НАЧАТЬ ПОЛЁТ';
+  log('Возврат к карте. Можно проложить новый курс.');
+});
+
+exploreBtn.addEventListener('click', () => {
+  if (!arrived) return;
+  const systemName = route[route.length-1].name;
+  arrivalEl.style.display = 'none';
+  initSystem(systemName);
+});
+
+renderExploredList();
+
+/* ===== Touch: pan, pinch, tap (карта) ===== */
+let touchState = { active:false, moved:false, startX:0, startY:0, startCamX:0, startCamY:0, pinchDist:0, pinchZoom:0 };
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1){
+    const t = e.touches[0];
+    touchState.active = true; touchState.moved = false;
+    touchState.startX = t.clientX; touchState.startY = t.clientY;
+    touchState.startCamX = cam.x; touchState.startCamY = cam.y;
+  } else if (e.touches.length === 2){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    touchState.pinchDist = Math.hypot(dx, dy);
+    touchState.pinchZoom = cam.zoom;
+    touchState.active = false;
+  }
+}, {passive:false});
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 1 && touchState.active){
+    const t = e.touches[0];
+    const dx = t.clientX - touchState.startX;
+    const dy = t.clientY - touchState.startY;
+    if (Math.hypot(dx, dy) > 6) touchState.moved = true;
+    cam.x = touchState.startCamX - dx / cam.zoom;
+    cam.y = touchState.startCamY - dy / cam.zoom;
+  } else if (e.touches.length === 2){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.hypot(dx, dy);
+    if (touchState.pinchDist > 0){
+      const scale = dist / touchState.pinchDist;
+      cam.zoom = Math.max(0.3, Math.min(2.5, touchState.pinchZoom * scale));
+    }
+  }
+}, {passive:false});
+
+canvas.addEventListener('touchend', e => {
+  if (touchState.active && !touchState.moved && e.changedTouches.length){
+    const t = e.changedTouches[0];
+    // эмуляция клика по звезде
+    const rect = canvas.getBoundingClientRect();
+    const mx = (t.clientX - rect.left - W/(2*DPR)) / cam.zoom + cam.x;
+    const my = (t.clientY - rect.top - H/(2*DPR)) / cam.zoom + cam.y;
+    let nearest = null, minD = Infinity;
+    for (const s of stars){
+      const d = Math.hypot(s.x - mx, s.y - my);
+      if (d < minD){ minD = d; nearest = s; }
+    }
+    if (nearest && minD < 80){
+      if (!travel && !arrived){
+        route.push({x: nearest.x, y: nearest.y, name: nearest.name, type: nearest.type});
+        log('Курс добавлен: ' + nearest.name);
+        startBtn.style.display = 'block';
+        exploreBtn.style.display = 'none';
+        arrived = false;
+        arrivalEl.style.display = 'none';
+      }
+    }
+  }
+  touchState.active = false;
+  touchState.pinchDist = 0;
+});
+
+/* ===== Touch pinch в системном виде ===== */
+let sysTouchDist = 0, sysZoomStart = 1;
+sysCanvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 2){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    sysTouchDist = Math.hypot(dx, dy);
+    sysZoomStart = sysZoom;
+  }
+}, {passive:false});
+sysCanvas.addEventListener('touchmove', e => {
+  if (e.touches.length === 2){
+    e.preventDefault();
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.hypot(dx, dy);
+    if (sysTouchDist > 0){
+      const scale = dist / sysTouchDist;
+      sysZoom = Math.max(0.5, Math.min(2.5, sysZoomStart * scale));
+    }
+  }
+}, {passive:false});
+sysCanvas.addEventListener('touchend', e => {
+  if (e.changedTouches.length === 1 && e.touches.length === 0){
+    // тап по планете (как click) — можно оставить click, но для тача эмулируем
+  }
+  sysTouchDist = 0;
+});
+
+
+function getOrbitalFull(){
+  try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0}; }
+  catch(e){ return {energy:0,total:0,stars:0}; }
+}
+function setOrbitalFull(S){
+  localStorage.setItem('orbital', JSON.stringify(S));
+}
+function openShop(need, cost){
+  const S = getOrbitalFull();
+  const modal = document.getElementById('shopModal');
+  document.getElementById('shopStars').textContent = 'Звёзды: ' + (S.stars || 0);
+  document.getElementById('shopNeed').textContent = 'Нужно энергии: ' + cost.toLocaleString() + ' (не хватает ' + need.toLocaleString() + ')';
+  modal.classList.add('on');
+  log('Недостаточно энергии. Открыт магазин.');
+}
+function closeShop(){
+  document.getElementById('shopModal').classList.remove('on');
+}
+document.addEventListener('click', function(e){
+  if (e.target && e.target.id === 'shopClose') closeShop();
+  if (e.target && e.target.id === 'shopModal') closeShop();
+  if (e.target && (e.target.id === 'buy1' || e.target.id === 'buy10' || e.target.id === 'buy50')){
+    const S = getOrbitalFull();
+    let costStars = 0, gainEnergy = 0;
+    if (e.target.id === 'buy1'){ costStars = 1; gainEnergy = 1000000000; }
+    if (e.target.id === 'buy10'){ costStars = 25; gainEnergy = 10000000000; }
+    if (e.target.id === 'buy50'){ costStars = 100; gainEnergy = 50000000000; }
+    if ((S.stars || 0) < costStars){
+      alert('Недостаточно звёзд. Нужно ' + costStars + ' ★');
+      return;
+    }
+    S.stars -= costStars;
+    S.energy = (S.energy || 0) + gainEnergy;
+    S.total = (S.total || 0) + gainEnergy;
+    setOrbitalFull(S);
+    document.getElementById('shopStars').textContent = 'Звёзды: ' + S.stars;
+    log('Куплено ' + gainEnergy.toLocaleString() + ' энергии за ' + costStars + ' ★');
+  }
+});
+
+
+document.addEventListener('pointerdown', function(e){
+  if (e.target && e.target.id === 'exploredBtn'){
+    const m = document.getElementById('exploredModal');
+    if (m){ m.classList.add('on'); if (typeof renderExploredList === 'function') renderExploredList(); }
+  }
+});
+
+
+document.addEventListener('pointerdown', function(e){
+  if (e.target && e.target.id === 'exploredClose'){
+    const m = document.getElementById('exploredModal');
+    if (m) m.classList.remove('on');
+  }
+  if (e.target && e.target.id === 'visitClose'){
+    const m = document.getElementById('planetVisitModal');
+    if (m) m.classList.remove('on');
+  }
+  if (e.target && e.target.id === 'planetVisitModal'){
+    e.target.classList.remove('on');
+  }
+});
+
+function openVisitModal(planetName){
+  const modal = document.getElementById('planetVisitModal');
+  document.getElementById('visitTitle').textContent = 'ПОСЕТИТЬ: ' + planetName;
+  document.getElementById('visitDesc').textContent = 'Режим инкогнито: прозрачное присутствие, без вмешательства. Стоимость — 1 000 000 000 энергии.';
+  modal.classList.add('on');
+  modal.dataset.planet = planetName;
+}
+
+document.addEventListener('pointerdown', function(e){
+  if (e.target && e.target.id === 'visitBtn'){
+    const modal = document.getElementById('planetVisitModal');
+    const planetName = modal.dataset.planet || 'планета';
+    modal.classList.remove('on');
+    startIncognitoVisit(planetName);
+    return;
+    const S = JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0};
+    if ((S.energy || 0) < 1000000000){
+      alert('Недостаточно энергии. Нужно 1 000 000 000.');
+      return;
+    }
+    S.energy -= 1000000000;
+    S.total = (S.total || 0);
+    localStorage.setItem('orbital', JSON.stringify(S));
+    modal.classList.remove('on');
+    // включаем визуальный режим прозрачности
+    let ov = document.querySelector('.incognito-overlay');
+    if (!ov){
+      ov = document.createElement('div');
+      ov.className = 'incognito-overlay';
+      document.body.appendChild(ov);
+    }
+    ov.style.display = 'block';
+    setTimeout(()=>{ ov.style.display = 'none'; }, 4000);
+    alert('Вы посетили ' + planetName + ' в режиме инкогнито (прозрачность).');
+  }
+});
+
+
+document.addEventListener('click', function(e){
+  const el = e.target.closest('[data-planet]');
+  if (el && el.closest('#exploredListModal')){
+    openVisitModal(el.getAttribute('data-planet'));
+  }
+});
+
+
+document.addEventListener('click', function(e){
+  if (e.target && e.target.id === 'startMiningBtn'){
+    const S = getOrbitalFull();
+    const COST = 2000000000;
+    if ((S.energy || 0) < COST){
+      if (typeof openShop === 'function') openShop(COST - (S.energy || 0), COST);
+      else alert('Недостаточно энергии для добычи (нужно 2 000 000 000).');
+      return;
+    }
+    // запоминаем активную добычу по выбранной планете (если есть sysSelected)
+    const planetName = (typeof sysSelected !== 'undefined' && sysSelected) ? sysSelected.name : 'unknown';
+    S.energy = (S.energy || 0) - COST;
+    S.mining = S.mining || {};
+    S.mining[planetName] = true;
+    setOrbitalFull(S);
+    log('Начата добыча на планете ' + planetName + ' (-2 000 000 000 энергии)');
+    alert('Добыча запущена на ' + planetName + '.');
+  }
+});
+
+
+setInterval(function(){
+  const S = getOrbitalFull();
+  if (S.mining){
+    const active = Object.keys(S.mining).filter(k => S.mining[k]).length;
+    if (active > 0){
+      const gain = active * 10000000;
+      S.energy = (S.energy || 0) + gain;
+      S.total = (S.total || 0) + gain;
+      setOrbitalFull(S);
+      log('Доход от добычи: +' + gain.toLocaleString() + ' энергии');
+    }
+  }
+}, 10000);
+
+
+let incognitoTimer = null;
+function startIncognitoVisit(planetName){
+  const S = getOrbitalFull();
+  const COST = 1000000000;
+  if ((S.energy || 0) < COST){
+    if (typeof openShop === 'function') openShop(COST - (S.energy || 0), COST);
+    else alert('Недостаточно энергии для посещения (нужно 1 000 000 000).');
+    return;
+  }
+  S.energy = (S.energy || 0) - COST;
+  setOrbitalFull(S);
+  log('Подготовка инкогнито на ' + planetName + ' (-1 000 000 000 энергии)');
+
+  const modal = document.getElementById('incognitoPrep');
+  document.getElementById('incognitoPlanet').textContent = 'Планета: ' + planetName;
+  document.getElementById('incognitoStatus').textContent = 'Осталось: 60 сек';
+  document.getElementById('incognitoBar').style.width = '0%';
+  modal.classList.add('on');
+
+  let left = 60;
+  if (incognitoTimer) clearInterval(incognitoTimer);
+  incognitoTimer = setInterval(() => {
+    left--;
+    document.getElementById('incognitoStatus').textContent = 'Осталось: ' + left + ' сек';
+    document.getElementById('incognitoBar').style.width = ((60 - left) / 60 * 100) + '%';
+    if (left <= 0){
+      clearInterval(incognitoTimer);
+      incognitoTimer = null;
+      modal.classList.remove('on');
+      // включаем визуальный режим инкогнито (оверлей)
+      let ov = document.querySelector('.incognito-overlay');
+      if (!ov){
+        ov = document.createElement('div');
+        ov.className = 'incognito-overlay';
+        document.body.appendChild(ov);
+      }
+      ov.style.display = 'block';
+      setTimeout(() => { ov.style.display = 'none'; }, 5000);
+      alert('Вы вошли в режим инкогнито на планете ' + planetName + ' (прозрачное присутствие).');
+    }
+  }, 1000);
+}
+
+</script>
+
+<div id="shopModal">
+  <div class="box">
+    <span class="close" id="shopClose">✕</span>
+    <h3>НЕДОСТАТОЧНО ЭНЕРГИИ</h3>
+    <div id="shopStars">Звёзды: 0</div>
+    <div id="shopNeed" style="opacity:0.75;margin:6px 0">Нужно энергии: ...</div>
+    <button class="shop-btn" id="buy1">1 млрд энергии — 1 ★</button>
+    <button class="shop-btn" id="buy10">10 млрд энергии — 25 ★</button>
+    <button class="shop-btn" id="buy50">50 млрд энергии — 100 ★</button>
+    <div style="font-size:11px;opacity:0.6;margin-top:8px">Звёзды начисляются за достижения и изученные планеты</div>
+  </div>
+</div>
+
+
+<div id="planetVisitModal">
+  <div class="box">
+    <span class="close" id="visitClose">✕</span>
+    <h3 id="visitTitle">ПОСЕТИТЬ ПЛАНЕТУ</h3>
+    <div id="visitDesc">Режим инкогнито: прозрачное присутствие, без вмешательства в цивилизацию.</div>
+    <button class="btn" id="visitBtn">ПОСЕТИТЬ (1 000 000 000 энергии)</button>
+  </div>
+</div>
+
+
+<div id="incognitoPrep">
+  <div class="box">
+    <h3>ПОДГОТОВКА ИНКОГНИТО</h3>
+    <div id="incognitoPlanet">Планета: ...</div>
+    <div class="bar"><div id="incognitoBar"></div></div>
+    <div id="incognitoStatus">Осталось: 60 сек</div>
+  </div>
+</div>
+
+</body>
+</html>
