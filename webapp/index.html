@@ -89,6 +89,19 @@ h1, h2, .bal { color: #00ff41 !important; }
 #quoteModal .btn{display:block;width:100%;margin:8px 0;background:#000;color:#00ff41;border:1px solid #00ff41;border-radius:8px;padding:10px;font-family:inherit;font-size:13px;cursor:pointer;}
 #quoteModal .btn:hover{background:#00ff41;color:#000;}
 #quoteModal .btn:disabled{opacity:0.4;cursor:default;}
+
+#klenBal{transition:transform .15s ease, text-shadow .2s ease;position:relative;display:inline-block}
+#klenBal:active{transform:scale(0.95)}
+#klenBal.pulse{text-shadow:0 0 10px #00ff41, 0 0 20px #00ff41;animation:klenPulse .4s ease}
+@keyframes klenPulse{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+.klen-spark{position:fixed;pointer-events:none;z-index:300;font-size:14px;color:#00ff41;text-shadow:0 0 8px #00ff41;animation:sparkFly .6s ease-out forwards}
+@keyframes sparkFly{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx), var(--dy)) scale(0.4)}}
+#klenModal{position:fixed;inset:0;z-index:220;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);padding:20px}
+#klenModal.on{display:flex}
+#klenModal .box{background:#0d1a0d;border:1px solid #00ff41;border-radius:12px;padding:20px;max-width:420px;width:100%;color:#00ff41;font-size:13px;line-height:1.6;text-align:center}
+#klenModal .close{float:right;cursor:pointer;font-size:18px;opacity:0.7}
+#klenModal .btn{display:block;width:100%;margin:8px 0;background:#000;color:#00ff41;border:1px solid #00ff41;border-radius:8px;padding:10px;font-family:inherit;font-size:13px;cursor:pointer}
+#klenModal .btn:hover{background:#00ff41;color:#000}
 </style>
 </head>
 <body>
@@ -127,6 +140,7 @@ setTimeout(function(){
 <div id="screen-main" class="screen on">
   <h1>🌌 Орбиталь</h1>
   <div class="bal">Энергия: <span id="energy">0</span></div>
+  <div class="ps" id="klenBal" style="cursor:pointer">Кленгоны: 0</div>
   <div class="ps" id="perSec">+0 / сек</div>
   <button class="main" id="tap">⚡ Собрать энергию</button>
   <div class="card">
@@ -142,6 +156,18 @@ setTimeout(function(){
   <div id="galaxyMap" style="position:relative;width:100%;height:60vh;border:1px solid #00ff41;border-radius:10px;overflow:hidden;background:#020502"></div>
 </div><div id="screen-systems" class="screen">
   <iframe id="navFrame" src="nav.html" style="width:100%;height:80vh;border:1px solid #00ff41;border-radius:8px;background:#000"></iframe>
+</div>
+<div id="screen-shop" class="screen">
+  <h2 style="color:#00ff41;text-align:center">Магазин энергии за кленгоны</h2>
+  <div style="font-size:11px;opacity:0.55;text-align:center;margin-bottom:8px;letter-spacing:1px">«Klen’gon zha’tul — vsya eto illyuziya»</div>
+  <div class="card" style="text-align:center">
+    <div>Кленгоны: <b id="starBal">0</b></div>
+    <div style="font-size:12px;opacity:0.7;margin-top:4px">Кленгоны начисляются за достижения и изученные планеты</div>
+  </div>
+  <div class="card">
+    <b>Пакеты энергии</b>
+    <div id="shopSlots"></div>
+  </div>
 </div>
 <div id="screen-ships" class="screen">
   <h2 style="color:#00ff41;text-align:center">Чертежи кораблей Культуры</h2>
@@ -231,6 +257,11 @@ try { S = JSON.parse(localStorage.getItem('orbital') || 'null') || S; } catch(e)
 function save(){
   try {
     const cur = JSON.parse(localStorage.getItem('orbital') || 'null') || {};
+    S.quotes = cur.quotes || S.quotes;
+    S.ships = cur.ships || S.ships;
+    S.lastQuoteDate = cur.lastQuoteDate || S.lastQuoteDate;
+    S.stars = (typeof cur.stars === 'number') ? cur.stars : S.stars;
+    if (typeof cur.energy === 'number' && cur.energy < (S.energy || 0)) S.energy = cur.energy;
     const merged = Object.assign({}, cur, S);
     localStorage.setItem('orbital', JSON.stringify(merged));
     S = merged;
@@ -247,6 +278,8 @@ function income(){
 function render(){
   if (!document.getElementById('energy')) return;
   document.getElementById('energy').textContent = fmt(S.energy);
+  const klenEl = document.getElementById('klenBal');
+  if (klenEl) klenEl.textContent = 'Кленгоны: ' + (S.stars || 0);
   document.getElementById('perSec').textContent = '+' + fmt(income()) + ' / сек';
 
   const box = document.getElementById('sections');
@@ -361,7 +394,7 @@ function checkLibrary(){
 window.renderLibrary = function renderLibrary(){
   const box = document.getElementById('screen-library');
   if (!box) return;
-  const S = JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0,quotes:{}};
+  const S = JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0,quotes:{}}; // fresh
   const lib = window.LIBRARY || [];
   box.innerHTML = '<h2 style="color:#00ff41;text-align:center">Библиотека</h2>' +
     '<p style="font-size:12px;opacity:0.7;text-align:center;margin-bottom:10px">Открывай по одной цитате в день за 1 000 000 000 энергии</p>';
@@ -482,7 +515,7 @@ document.querySelectorAll('.tabs button').forEach(function(btn){
           '<div style="flex:1">' +
             '<b>' + sh.name + '</b> <span style="opacity:0.7">(' + sh.class + ')</span><br>' +
             '<span style="font-size:11px;opacity:0.8">' + sh.desc + '</span><br>' +
-            '<span style="font-size:11px">Цена: ' + fmt(sh.energy) + ' энергии' + (sh.stars ? ' + ' + sh.stars + ' ★' : '') + '</span>' +
+            '<span style="font-size:11px">Цена: ' + fmt(sh.energy) + ' энергии' + (sh.stars ? ' + ' + sh.stars + ' кленгонов' : '') + '</span>' +
           '</div>' +
         '</div>' +
         '<button class="main" style="width:100%;margin-top:8px" data-ship="' + sh.id + '">' + (built ? 'ПОСТРОЕН' : 'ПОСТРОИТЬ') + '</button>';
@@ -501,7 +534,7 @@ document.querySelectorAll('.tabs button').forEach(function(btn){
       const S = getS(); S.ships = S.ships || {};
       if (S.ships[id]){ alert('Корабль уже построен'); return; }
       if ((S.energy || 0) < sh.energy || (S.stars || 0) < (sh.stars || 0)){
-        alert('Недостаточно ресурсов: нужно ' + fmt(sh.energy) + ' энергии' + (sh.stars ? ' и ' + sh.stars + ' ★' : ''));
+        alert('Недостаточно ресурсов: нужно ' + fmt(sh.energy) + ' энергии' + (sh.stars ? ' и ' + sh.stars + ' кленгонов' : ''));
         return;
       }
       S.energy -= sh.energy; S.stars = (S.stars || 0) - (sh.stars || 0); S.ships[id] = true; setS(S);
@@ -686,7 +719,15 @@ window.ACHIEVEMENTS = (window.ACHIEVEMENTS || []).concat([
 <script>
 (function(){
   function getS(){ try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0,quotes:{},lastQuoteDate:''}; } catch(e){ return {energy:0,total:0,stars:0,quotes:{},lastQuoteDate:''}; } }
-  function setS(S){ localStorage.setItem('orbital', JSON.stringify(S)); }
+  function setS(S){
+    try {
+      const cur = JSON.parse(localStorage.getItem('orbital') || 'null') || {};
+      const merged = Object.assign({}, cur, S);
+      localStorage.setItem('orbital', JSON.stringify(merged));
+    } catch(e){
+      localStorage.setItem('orbital', JSON.stringify(S));
+    }
+  }
   function today(){ return new Date().toISOString().slice(0,10); }
 
   window.openQuoteModal = function(index){
@@ -695,7 +736,7 @@ window.ACHIEVEMENTS = (window.ACHIEVEMENTS || []).concat([
     if (!item) return;
     const S = getS();
     S.quotes = S.quotes || {};
-    const opened = !!S.quotes[item.id];
+    const opened = !!(S.quotes && S.quotes[item.id]);
     const canByDate = S.lastQuoteDate !== today();
     const COST = 1000000000;
     const canByEnergy = (S.energy || 0) >= COST;
@@ -733,18 +774,157 @@ window.ACHIEVEMENTS = (window.ACHIEVEMENTS || []).concat([
       const lib = window.LIBRARY || [];
       const item = lib[idx];
       if (!item) return;
-      const S = getS();
+      let S = {};
+      try { S = JSON.parse(localStorage.getItem('orbital') || 'null') || {}; } catch(e){ S = {}; }
+      S.energy = S.energy || 0;
       S.quotes = S.quotes || {};
       if (S.quotes[item.id]) return;
-      if (S.lastQuoteDate === today()){ alert('Сегодня уже открыта цитата. Следующая — завтра.'); return; }
+      const todayStr = new Date().toISOString().slice(0,10);
+      if (S.lastQuoteDate === todayStr){ alert('Сегодня уже открыта цитата. Следующая — завтра.'); return; }
       const COST = 1000000000;
-      if ((S.energy || 0) < COST){ alert('Недостаточно энергии (нужно 1 000 000 000).'); return; }
+      if (S.energy < COST){ alert('Недостаточно энергии (нужно 1 000 000 000).'); return; }
       S.energy -= COST;
       S.quotes[item.id] = true;
-      S.lastQuoteDate = today();
-      setS(S);
+      S.lastQuoteDate = todayStr;
+      try { localStorage.setItem('orbital', JSON.stringify(S)); } catch(e){}
+      if (typeof window.renderLibrary === 'function') window.renderLibrary();
       window.openQuoteModal(idx);
       alert('Цитата открыта: «' + item.text + '»');
+    }
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  if (window.__shopInit) return; window.__shopInit = true;
+
+  const SLOTS = [
+    { id:'s1', stars:1, energy:1000000000, label:'1 млрд энергии — 1 кленгонов' },
+    { id:'s2', stars:5, energy:6000000000, label:'6 млрд энергии — 5 кленгонов' },
+    { id:'s3', stars:25, energy:10000000000, label:'10 млрд энергии — 25 кленгонов' },
+    { id:'s4', stars:50, energy:30000000000, label:'30 млрд энергии — 50 кленгонов' },
+    { id:'s5', stars:100, energy:50000000000, label:'50 млрд энергии — 100 кленгонов' },
+    { id:'s6', stars:250, energy:150000000000, label:'150 млрд энергии — 250 кленгонов' },
+    { id:'s7', stars:500, energy:400000000000, label:'400 млрд энергии — 500 кленгонов' }
+  ];
+
+  function getS(){ try { return JSON.parse(localStorage.getItem('orbital') || 'null') || {energy:0,total:0,stars:0}; } catch(e){ return {energy:0,total:0,stars:0}; } }
+  function setS(S){ localStorage.setItem('orbital', JSON.stringify(S)); }
+
+  window.renderShop = function(){
+    const S = getS();
+    const starEl = document.getElementById('starBal');
+    if (starEl) starEl.textContent = S.stars || 0;
+    const box = document.getElementById('shopSlots');
+    if (!box) return;
+    box.innerHTML = '';
+    SLOTS.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'main';
+      btn.style.width = '100%';
+      btn.style.margin = '6px 0';
+      btn.textContent = s.label;
+      btn.onclick = () => {
+        const cur = getS();
+        if ((cur.stars || 0) < s.stars){ alert('Недостаточно кленгонов. Нужно ' + s.stars + ' кленгонов'); return; }
+        cur.stars = (cur.stars || 0) - s.stars;
+        cur.energy = (cur.energy || 0) + s.energy;
+        cur.total = (cur.total || 0) + s.energy;
+        setS(cur);
+        window.renderShop();
+        alert('Куплено: ' + s.label);
+      };
+      box.appendChild(btn);
+    });
+  };
+
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest && e.target.closest('.tabs button');
+    if (btn && btn.getAttribute('data-tab') === 'shop') window.renderShop();
+  }, true);
+  document.addEventListener('DOMContentLoaded', window.renderShop);
+})();
+</script>
+
+
+<script>
+document.addEventListener('click', function(e){
+  if (e.target && e.target.id === 'klenBal'){
+    const modal = document.getElementById('klenModal');
+    if (modal) modal.classList.add('on');
+  }
+});
+</script>
+
+
+<div id="klenModal" style="position:fixed;inset:0;z-index:220;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);padding:20px">
+  <div style="background:#0d1a0d;border:1px solid #00ff41;border-radius:12px;padding:20px;max-width:420px;width:100%;color:#00ff41;font-size:13px;line-height:1.6;text-align:center">
+    <span id="klenClose" style="float:right;cursor:pointer;font-size:18px;opacity:0.7">✕</span>
+    <h3 style="margin-bottom:8px">МЕТА-МАГАЗИН</h3>
+    <p style="font-size:12px;opacity:0.75;margin-bottom:10px">Кленгоны — мета-валюта. Покупка через Telegram Stars.</p>
+    <button id="buyKlenBtn" class="main" style="width:100%">Купить 25 кленгонов за 25 ★ Telegram</button>
+  </div>
+</div>
+
+
+<script>
+(function(){
+  function closeKlen(){ const m = document.getElementById('klenModal'); if (m){ m.classList.remove('on'); m.style.display = 'none'; } }
+  document.addEventListener('click', function(e){
+    if (e.target && e.target.id === 'klenClose') closeKlen();
+    if (e.target && e.target.id === 'klenModal') closeKlen();
+    if (e.target && e.target.id === 'buyKlenBtn'){
+      // Проверяем Telegram WebApp
+      if (window.Telegram && Telegram.WebApp){
+        // Здесь в реальности должен быть вызов openInvoice с инвойсом Stars (XTR)
+        alert('Покупка через Telegram Stars: 25 ★ → 25 кленгонов. (Инвойс подключим позже)');
+      } else {
+        alert('Telegram Stars доступны только в Telegram WebApp.');
+      }
+    }
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  function openKlenModal(){ const m = document.getElementById('klenModal'); if (m){ m.classList.add('on'); m.style.display = 'flex'; } }
+  function sparkAt(el){
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    for (let i=0;i<10;i++){
+      const s = document.createElement('span');
+      s.className = 'klen-spark';
+      s.textContent = '✦';
+      s.style.left = (rect.left + rect.width/2) + 'px';
+      s.style.top = (rect.top + rect.height/2) + 'px';
+      s.style.setProperty('--dx', (Math.random()*80-40)+'px');
+      s.style.setProperty('--dy', (Math.random()*80-40)+'px');
+      document.body.appendChild(s);
+      setTimeout(()=>s.remove(), 700);
+    }
+  }
+  document.addEventListener('click', function(e){
+    const el = e.target.closest && e.target.closest('#klenBal');
+    if (el){
+      el.classList.add('pulse');
+      setTimeout(()=>el.classList.remove('pulse'), 450);
+      sparkAt(el);
+      setTimeout(openKlenModal, 300);
+    }
+    if (e.target && (e.target.id === 'klenClose' || e.target.id === 'klenModal')){
+      const m = document.getElementById('klenModal');
+      if (m) m.classList.remove('on');
+    }
+    if (e.target && e.target.id === 'buyKlenBtn'){
+      if (window.Telegram && Telegram.WebApp){
+        alert('Покупка через Telegram Stars: 25 ★ → 25 кленгонов. (Инвойс подключим позже)');
+      } else {
+        alert('Telegram Stars доступны только в Telegram WebApp.');
+      }
     }
   });
 })();
